@@ -1,8 +1,8 @@
-1. Файл ub_bridge.c (Адаптер для ядра Unbound на чистом C)
+### 1. Файл `ub_bridge.c` (Адаптер для ядра Unbound на чистом C)
 Этот файл отвечает за «общение» с внутренними структурами Unbound. Мы написали его на чистом C, чтобы избежать конфликтов синтаксиса между внутренними заголовками Unbound и компилятором C++.
 Подключение заголовков
 
-c
+```c
 #include "config.h"
 #include "util/module.h"
 #include "util/data/msgreply.h"
@@ -10,7 +10,7 @@ c
 #include "util/log.h"
 #include "services/cache/dns.h"
 #include <arpa/inet.h>
-
+```
 
 • config.h — настройки сборки вашего экземпляра Unbound (нужен всем остальным заголовкам).
 • util/module.h — определяет интерфейс модуля (module_qstate, события module_ev и статусы выполнения).
@@ -19,15 +19,15 @@ c
 • util/log.h — даёт доступ к функциям log_info() и log_err(), чтобы писать сообщения прямо в лог самого Unbound.
 • arpa/inet.h — стандартный заголовок FreeBSD для функций ntohs() (перевод порядка байт из сетевого в хостовый) и inet_ntop() (перевод бинарного IP в строку).
 
-Объявление функций из C++
-c
+# Объявление функций из C++
+```c
 int cpp_init(void);
 void cpp_deinit(void);
 void cpp_on_resolved(const char* qname, const char* ip);
-
+```
 Здесь мы объявляем сигнатуры функций, которые реализованы во втором файле (logger_mod.cpp). Так как в logger_mod.cpp они обёрнуты в extern "C", компилятор C без проблем свяжет их при линковке.
 
-Обязательный интерфейс модуля dynlib
+# Обязательный интерфейс модуля dynlib
 
 Модуль dynlib внутри Unbound при загрузке .so через dlopen() ищет ровно 6 функций по их точным именам:
 1. init(struct module_env* env, int id)
@@ -50,7 +50,7 @@ void cpp_on_resolved(const char* qname, const char* ip);
 	• clear вызывается при очистке структуры qstate (нужна, если вы выделяли память внутри qstate->minfo[id]).
 	• get_mem используется для статистики (unbound-control stats), чтобы сообщить, сколько байт оперативной памяти занимает модуль.
 
-Разбор DNS-ответа в extract_answers()
+# Разбор DNS-ответа в extract_answers()
 
 Внутри Unbound DNS-пакеты хранятся в компактном упакованном виде для экономии памяти:
 • qstate->return_msg->rep — указатель на структуру reply_info (сам ответ).
@@ -61,14 +61,14 @@ void cpp_on_resolved(const char* qname, const char* ip);
 • Функция inet_ntop() преобразует эти сырые байты в привычную строку ("142.250.74.46"), после чего передаёт её в cpp_on_resolved().
 
 
-2. Файл logger_mod.cpp (Бизнес-логика на C++)
+### 2. Файл logger_mod.cpp (Бизнес-логика на C++)
 Этот файл полностью изолирован от внутренних заголовков Unbound и работает только со стандартными типами (const char*, int, void).
-
+```
 cpp
 extern "C" {
 ...
 }
-
+```
 Блок extern "C" отключает механизм name mangling (искажения имён) компилятора C++. Без него clang++ превратил бы имя cpp_on_resolved в нечто вроде _Z15cpp_on_resolvedPKcS0_, и файл ub_bridge.c не смог бы найти эту функцию на этапе линковки.
 
 Важный архитектурный нюанс на будущее (Многопоточность)
